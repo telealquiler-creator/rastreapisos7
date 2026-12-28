@@ -1,0 +1,326 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user profile, subscription plan, role, and last search filters stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner (immutable).",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "Normalized email address of the owner.",
+          "maxLength": 200
+        },
+        "version": {
+          "type": "string",
+          "description": "Application schema version tag.",
+          "maxLength": 40
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User full display name.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "description": "Profile contact email.",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional phone number.",
+          "maxLength": 40
+        },
+        "preferredProvince": {
+          "type": "string",
+          "description": "Preferred Spanish province for rental search.",
+          "maxLength": 80
+        },
+        "taxId": {
+          "type": "string",
+          "description": "Optional DNI/NIF/CIF for invoicing.",
+          "maxLength": 40
+        },
+        "billingAddress": {
+          "type": "string",
+          "description": "Optional postal billing address.",
+          "maxLength": 250
+        },
+        "role": {
+          "type": "string",
+          "description": "Account role inside the RastreaPisos hierarchy.",
+          "enum": ["central", "distribuidor", "house-hunter", "afiliado", "cliente"]
+        },
+        "plan": {
+          "type": "string",
+          "description": "Active subscription plan.",
+          "enum": ["freemium", "premium"]
+        },
+        "invitedBy": {
+          "type": "string",
+          "description": "Optional referral code or inviter name.",
+          "maxLength": 120
+        },
+        "lastFilters": {
+          "type": "object",
+          "description": "Last saved FilterState preferences for the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last account update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "version",
+        "displayName",
+        "email",
+        "phone",
+        "preferredProvince",
+        "taxId",
+        "billingAddress",
+        "role",
+        "plan",
+        "invitedBy",
+        "lastFilters",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserListingsState": {
+      "title": "UserListingsState",
+      "description": "Private user lists of favorites, contacted, discarded, unavailable, and rented listings plus notes and WhatsApp logs.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner (immutable).",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "favorites": {
+          "type": "array",
+          "description": "Listing IDs saved as favorites (max 1000)."
+        },
+        "contacted": {
+          "type": "array",
+          "description": "Listing IDs marked as contacted (max 1000)."
+        },
+        "discarded": {
+          "type": "array",
+          "description": "Listing IDs marked as discarded (max 1000)."
+        },
+        "unavailable": {
+          "type": "array",
+          "description": "Listing IDs marked as unavailable (max 1000)."
+        },
+        "rented": {
+          "type": "array",
+          "description": "Listing IDs marked as rented (max 1000)."
+        },
+        "contactedAt": {
+          "type": "object",
+          "description": "Map of listing ID to ISO timestamp when contacted."
+        },
+        "notes": {
+          "type": "object",
+          "description": "Map of listing ID to private user note."
+        },
+        "whatsappMessages": {
+          "type": "object",
+          "description": "Map of listing ID to last sent WhatsApp message."
+        },
+        "whatsappSentAt": {
+          "type": "object",
+          "description": "Map of listing ID to ISO timestamp when WhatsApp message was sent."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "favorites",
+        "contacted",
+        "discarded",
+        "unavailable",
+        "rented",
+        "contactedAt",
+        "notes",
+        "whatsappMessages",
+        "whatsappSentAt",
+        "updatedAt"
+      ]
+    },
+    "BillingInvoice": {
+      "title": "BillingInvoice",
+      "description": "Private billing invoice record for a user account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner (immutable).",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Invoice document identifier.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "number": {
+          "type": "string",
+          "description": "Formatted invoice number (e.g., RP-2026-0001).",
+          "maxLength": 64
+        },
+        "date": {
+          "type": "string",
+          "description": "Issue date in DD/MM/YYYY format.",
+          "maxLength": 20
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Optional due date in DD/MM/YYYY format.",
+          "maxLength": 20
+        },
+        "concept": {
+          "type": "string",
+          "description": "Invoice description line.",
+          "maxLength": 200
+        },
+        "amount": {
+          "type": "number",
+          "description": "Total EUR amount including VAT."
+        },
+        "baseAmount": {
+          "type": "number",
+          "description": "Taxable base EUR amount."
+        },
+        "taxRate": {
+          "type": "number",
+          "description": "Applied VAT percentage."
+        },
+        "taxAmount": {
+          "type": "number",
+          "description": "VAT EUR amount."
+        },
+        "status": {
+          "type": "string",
+          "description": "Payment status.",
+          "enum": ["Pagada", "Pendiente"]
+        },
+        "paidAt": {
+          "type": "string",
+          "description": "Optional ISO timestamp when invoice was paid.",
+          "maxLength": 40
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Optional payment method used.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "number",
+        "date",
+        "concept",
+        "amount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Private support message submitted by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner (immutable).",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Message document identifier.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Message subject line.",
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "description": "Message body content.",
+          "maxLength": 3000
+        },
+        "createdAtText": {
+          "type": "string",
+          "description": "ISO date string for display.",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "subject",
+        "message",
+        "createdAtText",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private account profile, role, plan, and saved search filters per user."
+    },
+    "/users/{userId}/state/{stateId}": {
+      "schema": { "$ref": "#/entities/UserListingsState" },
+      "description": "Private listing states (favorites, contacted, discarded, unavailable, rented), notes, and WhatsApp history."
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/BillingInvoice" },
+      "description": "User billing invoices stored as a subcollection so history can grow safely."
+    },
+    "/users/{userId}/supportMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "User support inquiries submitted from the Contactar view."
+    }
+  }
+}

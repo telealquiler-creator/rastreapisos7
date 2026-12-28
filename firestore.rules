@@ -1,0 +1,442 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Shared Hardened Helpers ──────────────────────────────────────────
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'telealquiler@gmail.com' ||
+        request.auth.token.email == 'asociacioninmobiliaria2012@gmail.com'
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(val, maxLen) {
+      return val is list
+        && val.size() <= maxLen
+        && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidFilterState(f) {
+      return f is map
+        && f.keys().hasAll([
+          'type',
+          'provinces',
+          'cities',
+          'neighborhoods',
+          'minPrice',
+          'maxPrice',
+          'publicationDateFrom',
+          'publicationDateTo',
+          'referenceQuery',
+          'phoneQuery',
+          'onlyFavorites',
+          'hideContacted',
+          'hideDiscarded',
+          'hideUnavailable',
+          'ownerRepeatFilter'
+        ])
+        && f.keys().hasOnly([
+          'type',
+          'provinces',
+          'cities',
+          'neighborhoods',
+          'minPrice',
+          'maxPrice',
+          'publicationDateFrom',
+          'publicationDateTo',
+          'referenceQuery',
+          'phoneQuery',
+          'onlyFavorites',
+          'hideContacted',
+          'hideDiscarded',
+          'hideUnavailable',
+          'ownerRepeatFilter'
+        ])
+        && f.type in ['', 'Habitación', 'Piso', 'Estudio', 'Ático']
+        && isValidStringList(f.provinces, 100)
+        && isValidStringList(f.cities, 200)
+        && isValidStringList(f.neighborhoods, 300)
+        && isValidString(f.minPrice, 0, 20)
+        && isValidString(f.maxPrice, 0, 20)
+        && isValidString(f.publicationDateFrom, 0, 20)
+        && isValidString(f.publicationDateTo, 0, 20)
+        && isValidString(f.referenceQuery, 0, 60)
+        && isValidString(f.phoneQuery, 0, 40)
+        && f.onlyFavorites is bool
+        && f.hideContacted is bool
+        && f.hideDiscarded is bool
+        && f.hideUnavailable is bool
+        && f.ownerRepeatFilter in ['all', 'unique', 'repeated'];
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'ownerEmail',
+          'version',
+          'displayName',
+          'email',
+          'phone',
+          'preferredProvince',
+          'taxId',
+          'billingAddress',
+          'role',
+          'plan',
+          'invitedBy',
+          'lastFilters',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'ownerEmail',
+          'version',
+          'displayName',
+          'email',
+          'phone',
+          'preferredProvince',
+          'taxId',
+          'billingAddress',
+          'role',
+          'plan',
+          'invitedBy',
+          'lastFilters',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidString(data.ownerEmail, 3, 200)
+        && isValidString(data.version, 1, 40)
+        && isValidString(data.displayName, 1, 120)
+        && isValidString(data.email, 3, 200)
+        && isValidString(data.phone, 0, 40)
+        && isValidString(data.preferredProvince, 0, 80)
+        && isValidString(data.taxId, 0, 40)
+        && isValidString(data.billingAddress, 0, 250)
+        && data.role in ['central', 'distribuidor', 'house-hunter', 'afiliado', 'cliente']
+        && data.plan in ['freemium', 'premium']
+        && isValidString(data.invitedBy, 0, 120)
+        && isValidFilterState(data.lastFilters)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserListingsState(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'favorites',
+          'contacted',
+          'discarded',
+          'unavailable',
+          'rented',
+          'contactedAt',
+          'notes',
+          'whatsappMessages',
+          'whatsappSentAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'favorites',
+          'contacted',
+          'discarded',
+          'unavailable',
+          'rented',
+          'contactedAt',
+          'notes',
+          'whatsappMessages',
+          'whatsappSentAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidStringList(data.favorites, 1000)
+        && isValidStringList(data.contacted, 1000)
+        && isValidStringList(data.discarded, 1000)
+        && isValidStringList(data.unavailable, 1000)
+        && isValidStringList(data.rented, 1000)
+        && data.contactedAt is map && data.contactedAt.size() <= 1000
+        && data.notes is map && data.notes.size() <= 1000
+        && data.whatsappMessages is map && data.whatsappMessages.size() <= 1000
+        && data.whatsappSentAt is map && data.whatsappSentAt.size() <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data, userId, invoiceId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'number',
+          'date',
+          'concept',
+          'amount',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'number',
+          'date',
+          'dueDate',
+          'concept',
+          'amount',
+          'baseAmount',
+          'taxRate',
+          'taxAmount',
+          'status',
+          'paidAt',
+          'paymentMethod',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.id)
+        && data.id == invoiceId
+        && isValidString(data.number, 1, 64)
+        && isValidString(data.date, 1, 20)
+        && (!('dueDate' in data) || isValidString(data.dueDate, 0, 20))
+        && isValidString(data.concept, 1, 200)
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000
+        && (!('baseAmount' in data) || (data.baseAmount is number && data.baseAmount >= 0 && data.baseAmount <= 100000))
+        && (!('taxRate' in data) || (data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 100))
+        && (!('taxAmount' in data) || (data.taxAmount is number && data.taxAmount >= 0 && data.taxAmount <= 100000))
+        && data.status in ['Pagada', 'Pendiente']
+        && (!('paidAt' in data) || isValidString(data.paidAt, 0, 40))
+        && (!('paymentMethod' in data) || isValidString(data.paymentMethod, 0, 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportMessage(data, userId, messageId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'subject',
+          'message',
+          'createdAtText',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'subject',
+          'message',
+          'createdAtText',
+          'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.id)
+        && data.id == messageId
+        && isValidString(data.subject, 1, 160)
+        && isValidString(data.message, 1, 3000)
+        && isValidString(data.createdAtText, 1, 40)
+        && data.createdAt is timestamp;
+    }
+
+    // ─── Admins Lookup Collection (read-only from client) ─────────────────
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    // ─── Private User Account Documents (PII strictly isolated) ───────────
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (incoming().role == 'cliente' && incoming().plan == 'freemium'));
+
+      allow update: if isValidId(userId)
+        && isSignedIn()
+        && isValidUserAccount(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            (
+              // Action: update profile details or saved filters (no role/plan escalation)
+              (incoming().plan == existing().plan &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'version',
+                  'displayName',
+                  'email',
+                  'phone',
+                  'preferredProvince',
+                  'taxId',
+                  'billingAddress',
+                  'invitedBy',
+                  'lastFilters',
+                  'updatedAt'
+                ])) ||
+              // Action: upgrade simulated plan to premium during checkout
+              (existing().plan == 'freemium' &&
+                incoming().plan == 'premium' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'version',
+                  'displayName',
+                  'phone',
+                  'taxId',
+                  'billingAddress',
+                  'plan',
+                  'updatedAt'
+                ]))
+            )
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // ── Subcollection: Listing States (favorites, contacted, notes, WhatsApp) ──
+      match /state/{stateId} {
+        allow get: if isValidId(userId) && isValidId(stateId)
+          && stateId == 'listings'
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (isOwner(userId) || isAdmin());
+        allow list: if false;
+
+        allow create: if isValidId(userId) && isValidId(stateId)
+          && stateId == 'listings'
+          && isOwner(userId)
+          && isValidUserListingsState(incoming(), userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(stateId)
+          && stateId == 'listings'
+          && isSignedIn()
+          && isValidUserListingsState(incoming(), userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'favorites',
+                'contacted',
+                'discarded',
+                'unavailable',
+                'rented',
+                'contactedAt',
+                'notes',
+                'whatsappMessages',
+                'whatsappSentAt',
+                'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(stateId) && isAdmin();
+      }
+
+      // ── Subcollection: Billing Invoices ──
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(userId) && isValidId(invoiceId)
+          && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId)
+          && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(invoiceId)
+          && (isOwner(userId) || isAdmin())
+          && isValidInvoice(incoming(), userId, invoiceId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(invoiceId)
+          && isSignedIn()
+          && isValidInvoice(incoming(), userId, invoiceId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              existing().status == 'Pendiente' &&
+              incoming().status == 'Pagada' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'paidAt',
+                'paymentMethod',
+                'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(userId) && isValidId(invoiceId) && isAdmin();
+      }
+
+      // ── Subcollection: Support Messages ──
+      match /supportMessages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId)
+          && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId)
+          && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(messageId)
+          && (isOwner(userId) || isAdmin())
+          && isValidSupportMessage(incoming(), userId, messageId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isAdmin();
+      }
+    }
+  }
+}
